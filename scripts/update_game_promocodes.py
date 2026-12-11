@@ -1,14 +1,16 @@
-"""Update the two non-WuWa feeds using two independently parsed public lists."""
+"""Strict active-only feeds; keep the last successful list on total source failure."""
 import argparse
 import json
 import re
 import urllib.request
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 from bs4 import BeautifulSoup, Tag
 
 ROOT = Path(__file__).resolve().parents[1]
 GAMES = {
+    'wuwa': ('promocodes.json', None, 'https://www.game.guide/wuthering-waves-codes'),
+    'silverpalace': ('silverpalace.json', None, None),
     'reverse1999': ('reverse1999.json', 'https://www.dexerto.com/codes/reverse-1999-codes-3301019/', 'https://www.game.guide/reverse-1999-codes'),
     'dna': ('dna.json', 'https://www.dexerto.com/gaming/duet-night-abyss-codes-2371341/', 'https://www.game.guide/duet-night-abyss-codes'),
 }
@@ -120,6 +122,8 @@ def reconcile(first, second, existing, *, allow_empty=False):
         if key in old:
             # Keep curated rewards/casing from the launcher feed, and any known deadline.
             item = dict(old[key])
+            if not item.get('rewards') or 'источник PCGamesN' in item.get('rewards', ''):
+                item['rewards'] = reward or 'Награда по данным открытых источников'
         else:
             item = {'code': code, 'rewards': reward or 'Награда по данным открытых источников'}
         deadline = item.get('expiresAt')
@@ -146,6 +150,8 @@ def reconcile(first, second, existing, *, allow_empty=False):
 def collect_sources(url1, url2):
     results = []
     for name, parser, url in [('Dexerto', parse_dexerto, url1), ('Game.Guide', parse_gameguide, url2)]:
+        if not url:
+            continue
         try:
             data = parser(fetch(url))
         except (OSError, ValueError) as exc:
@@ -155,22 +161,93 @@ def collect_sources(url1, url2):
         print(f'{name}: {len(data[0])} active / {len(data[1])} expired')
         results.append(data)
     if not results:
-        raise ValueError('Both sources failed; last published feed unchanged')
+        raise ValueError('All configured sources failed; last published feed unchanged')
     return results
 
 
 def reconcile_available(results, old):
     if len(results) == 2:
-        return reconcile(results[0], results[1], old)
+        return reconcile(results[0], results[1], old, allow_empty=True)
     active, expired = results[0]
-    # Absence from a single source is not proof of expiration.
-    # Keep old entries unless explicitly expired or past a known deadline.
-    previous = {item['code'].upper(): (item['code'], item.get('rewards', '')) for item in old['codes']}
-    candidates = {**previous, **active}
-    # Pre-filter explicitly expired entries so an entirely expired list can be emptied.
-    candidates = {key: value for key, value in candidates.items() if key not in expired}
-    print('::warning::Single-source mode; unconfirmed removals deferred')
-    return reconcile((candidates, expired), ({}, set()), old, allow_empty=True)
+    print('::warning::Single-source mode; only currently listed active codes retained')
+    return reconcile((active, expired), ({}, set()), old, allow_empty=True)
+
+
+SILVER_URL = 'https://www.prydwen.gg/silver-palace/codes'
+SILVER_START = datetime(2026, 12, 14, 3, 0, tzinfo=timezone.utc)
+SILVER_END = datetime(2026, 12, 21, 15, 59, 59, tzinfo=timezone.utc)
+SILVER_CODE = 'SILVERPALACE1214'
+
+
+def parse_silver(html, now=None):
+    """Only headings tied to a copy control in the actual active section.
+    The separately announced launch code has an explicit redemption window.
+    Unknown/changed HTML raises rather than becoming an empty feed.
+    """
+    now = now or datetime.now(timezone.utc)
+    soup = BeautifulSoup(html, 'html.parser')
+    active = heading_section(soup, r'Active Silver Palace Codes')
+    expired = heading_section(soup, r'Expired Silver Palace Codes')
+    codes = {}
+    deadlines = {}
+    def extract(tags):
+        found = {}
+        for h in (t for t in tags if t.name in ('h3', 'h4')):
+            code = clean_code(h.get_text(' ', strip=True))
+            if not code:
+                continue
+            body = heading_section(soup, re.escape(h.get_text(' ', strip=True)))
+            buttons = [t for t in body if t.name == 'button' and re.search(r'copy(?: code)?', ' '.join([t.get_text(' ', strip=True), str(t.get('aria-label', '')), str(t.get('title', ''))]), re.I)]
+            if not buttons:
+                continue
+            txt = section_text(body)
+            if re.search(r'\b(?:not yet active|not yet available|upcoming|starts on|available from)\b', txt, re.I) and code.upper() != SILVER_CODE:
+                continue
+            # Explicit timestamp shown by Prydwen; if a date is present but cannot be
+            # parsed safely, leave the code out rather than guessing its deadline.
+            expiry = re.search(r'Expires\s+(\d{1,2} [A-Za-z]{3} \d{4}),?\s+(\d{1,2}:\d{2})\s+UTC([+-]\d{1,2})(?::(\d{2}))?', txt, re.I)
+            if expiry:
+                sign = '+' if expiry[3].startswith('+') else '-'
+                offset = sign + f'{abs(int(expiry[3])):02d}' + (expiry[4] or '00')
+                try:
+                    end = datetime.strptime(expiry[1] + ' ' + expiry[2] + ' ' + offset, '%d %b %Y %H:%M %z').replace(second=59)
+                except ValueError:
+                    continue
+                if end < now:
+                    continue
+                deadlines[code.upper()] = end.isoformat()
+            elif re.search(r'\bExpires\b', txt, re.I) and code.upper() != SILVER_CODE and not re.search(r'Expires\s+(?:never|unknown)', txt, re.I):
+                continue
+            found[code.upper()] = (code, '')
+        return found
+    codes.update(extract(active))
+    if not codes and not NO_ACTIVE.search(section_text(active)):
+        raise ValueError('Prydwen active section missing or changed')
+    if SILVER_START <= now <= SILVER_END:
+        # Read the separately announced code only during its published window.
+        try:
+            stream = heading_section(soup, r'Silver Palace Launch Livestream Code')
+        except ValueError:
+            stream = []
+        launch = extract(stream)
+        if SILVER_CODE in launch:
+            codes[SILVER_CODE] = (SILVER_CODE, '1600 Reactor Crystal, 30000 Ounces и другие награды')
+    if not SILVER_START <= now <= SILVER_END:
+        codes.pop(SILVER_CODE, None)
+    elif SILVER_CODE in codes:
+        deadlines[SILVER_CODE] = SILVER_END.isoformat()
+    dead = set()
+    for row in (t for t in expired if t.name == 'tr'):
+        cells = row.find_all('td', recursive=False)
+        if cells:
+            c = clean_code(cells[0].get_text(' ', strip=True))
+            if c:
+                dead.add(c.upper())
+    if not dead and not NO_EXPIRED.search(section_text(expired)):
+        raise ValueError('Prydwen expired section missing or changed')
+    if now < SILVER_START:
+        codes.clear()
+    return (codes, dead), deadlines
 
 
 def main():
@@ -183,8 +260,16 @@ def main():
     old = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(old.get('codes'), list):
         raise ValueError('Invalid existing feed')
-    results = collect_sources(url1, url2)
-    codes = reconcile_available(results, old)
+    if args.game == 'silverpalace':
+        result, deadlines = parse_silver(fetch(SILVER_URL))
+        print(f'Prydwen: {len(result[0])} active / {len(result[1])} expired')
+        codes = reconcile_available([result], old)
+        for item in codes:
+            if item['code'].upper() in deadlines:
+                item['expiresAt'] = deadlines[item['code'].upper()]
+    else:
+        results = collect_sources(url1, url2)
+        codes = reconcile_available(results, old)
     print('Selected:', ', '.join(item['code'] for item in codes) or '(none)')
     if codes == old['codes']:
         print('No changes')

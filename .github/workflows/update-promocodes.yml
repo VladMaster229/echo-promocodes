@@ -25,9 +25,6 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Search for promo codes
-        run: python scripts/update_promocodes.py
-
       - name: Install parser dependency
         id: parser
         if: ${{ !cancelled() }}
@@ -38,6 +35,10 @@ jobs:
         if: ${{ !cancelled() && steps.parser.outcome == 'success' }}
         run: python -m unittest discover -s scripts -v
 
+      - name: Update Wuthering Waves codes
+        if: ${{ !cancelled() && steps.parser_tests.outcome == 'success' }}
+        run: python scripts/update_game_promocodes.py wuwa
+
       - name: Update Reverse 1999 codes
         if: ${{ !cancelled() && steps.parser_tests.outcome == 'success' }}
         run: python scripts/update_game_promocodes.py reverse1999
@@ -46,16 +47,20 @@ jobs:
         if: ${{ !cancelled() && steps.parser_tests.outcome == 'success' }}
         run: python scripts/update_game_promocodes.py dna
 
+      - name: Update Silver Palace codes
+        if: ${{ !cancelled() && steps.parser_tests.outcome == 'success' }}
+        run: python scripts/update_game_promocodes.py silverpalace
+
       - name: Save updated promo codes
         if: ${{ !cancelled() }}
         run: |
-          if git diff --quiet -- promocodes.json reverse1999.json dna.json; then
+          if git diff --quiet -- promocodes.json reverse1999.json dna.json silverpalace.json; then
             echo "No changes"
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add promocodes.json reverse1999.json dna.json
+          git add promocodes.json reverse1999.json dna.json silverpalace.json
           git commit -m "Auto-update game promo codes"
           git push
