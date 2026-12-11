@@ -49,8 +49,8 @@ def parse_dexerto(html):
     expired = heading_section(soup, r'(?:Expired codes(?: list)?|Are there any expired codes\?)')
     def rows(tags):
         result = {}
-        for row in (t for t in tags if t.name == 'tr'):
-            cells = row.find_all('td', recursive=False)
+        for row in (t for t in tags if t.name == 'tr' or t.get('role') == 'row'):
+            cells = row.find_all(lambda x: x.name == 'td' or x.get('role') in ('cell', 'gridcell'), recursive=False)
             if not cells:
                 continue
             code = clean_code(cells[0].get_text(' ', strip=True))
@@ -105,7 +105,7 @@ def fetch(url):
     return raw.decode('utf-8', errors='replace')
 
 
-def reconcile(first, second, existing):
+def reconcile(first, second, existing, *, allow_empty=False):
     a, ae = first
     b, be = second
     expired = ae | be
@@ -138,9 +138,39 @@ def reconcile(first, second, existing):
         result.append(item)
     # Empty feeds are legitimate if both sources explicitly report no active codes
     # (the parsers reject an unrecognizable empty list). Otherwise require manual review.
-    if not result and (a or b):
+    if not result and (a or b) and not allow_empty:
         raise ValueError('All candidates excluded; keep last feed for safety')
     return result
+
+
+def collect_sources(url1, url2):
+    results = []
+    for name, parser, url in [('Dexerto', parse_dexerto, url1), ('Game.Guide', parse_gameguide, url2)]:
+        try:
+            data = parser(fetch(url))
+        except (OSError, ValueError) as exc:
+            message = str(exc).replace('\r', ' ').replace('\n', ' ')
+            print(f'::warning::{name}: {message}; source not used')
+            continue
+        print(f'{name}: {len(data[0])} active / {len(data[1])} expired')
+        results.append(data)
+    if not results:
+        raise ValueError('Both sources failed; last published feed unchanged')
+    return results
+
+
+def reconcile_available(results, old):
+    if len(results) == 2:
+        return reconcile(results[0], results[1], old)
+    active, expired = results[0]
+    # Absence from a single source is not proof of expiration.
+    # Keep old entries unless explicitly expired or past a known deadline.
+    previous = {item['code'].upper(): (item['code'], item.get('rewards', '')) for item in old['codes']}
+    candidates = {**previous, **active}
+    # Pre-filter explicitly expired entries so an entirely expired list can be emptied.
+    candidates = {key: value for key, value in candidates.items() if key not in expired}
+    print('::warning::Single-source mode; unconfirmed removals deferred')
+    return reconcile((candidates, expired), ({}, set()), old, allow_empty=True)
 
 
 def main():
@@ -153,9 +183,8 @@ def main():
     old = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(old.get('codes'), list):
         raise ValueError('Invalid existing feed')
-    first, second = parse_dexerto(fetch(url1)), parse_gameguide(fetch(url2))
-    print(f'{args.game}: Dexerto {len(first[0])} active / {len(first[1])} expired; Game.Guide {len(second[0])} active / {len(second[1])} expired')
-    codes = reconcile(first, second, old)
+    results = collect_sources(url1, url2)
+    codes = reconcile_available(results, old)
     print('Selected:', ', '.join(item['code'] for item in codes) or '(none)')
     if codes == old['codes']:
         print('No changes')

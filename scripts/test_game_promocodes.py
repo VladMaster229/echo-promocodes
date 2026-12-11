@@ -1,5 +1,6 @@
 import unittest
-from update_game_promocodes import parse_dexerto, parse_gameguide, reconcile
+from unittest.mock import patch
+from update_game_promocodes import parse_dexerto, parse_gameguide, reconcile, collect_sources, reconcile_available
 
 DEX = '''<h2>Active codes in Reverse 1999</h2><table><tr><th>Code</th><th>Rewards</th></tr><tr><td>NewCode</td><td>30 Clear Drops<br>10 Dust</td></tr><tr><td>OLD123</td><td>Coins</td></tr></table><h2>How to redeem codes</h2><table><tr><td>IGNOREME</td></tr></table><h2>Expired codes list</h2><table><tr><td>DEAD123</td></tr></table><h2>Other codes</h2><table><tr><td>IGNORE2</td></tr></table>'''
 GUIDE = '''<h2>Active Codes <span>2</span></h2><ul><li><button>NewCode</button><p>30 Clear Drops<span>Added Dec 4, 2026</span></p><button>Copy</button></li><li><button>OtherCode</button><p>10 Coins</p></li></ul><h2>How to Redeem</h2><h2>Expired Codes</h2><ul><li><strong>OLD123</strong> Coins</li><li><strong>DEAD123</strong></li></ul><h2>Related</h2><li>IGNORE3</li>'''
@@ -34,5 +35,28 @@ class Tests(unittest.TestCase):
         a = {'NEWCODE':('NewCode',''), 'OTHER':('Other','')}
         old = {'codes':[{'code':'NewCode','expiresAt':'2000-01-01'}]}
         self.assertEqual(reconcile((a,set()),(a,set()),old),[{'code':'Other','rewards':'Награда по данным открытых источников'}])
+
+    def test_role_table(self):
+        html = DEX.replace('<tr>', '<div role="row">').replace('</tr>', '</div>').replace('<td>', '<div role="cell">').replace('</td>', '</div>').replace('<table>', '<div role="table">').replace('</table>', '</div>')
+        self.assertEqual(set(parse_dexerto(html)[0]), {'NEWCODE', 'OLD123'})
+    def test_dexerto_failure_uses_guide(self):
+        with patch('update_game_promocodes.fetch', side_effect=['<h1>Blocked</h1>', GUIDE]):
+            result = collect_sources('dex', 'guide')
+        old = {'codes': [{'code':'OLD123'}, {'code':'UNKNOWN'}, {'code':'NewCode','rewards':'Russian'}, {'code':'PAST123','expiresAt':'2000-01-01'}]}
+        self.assertEqual([x['code'] for x in reconcile_available(result, old)], ['NewCode','OtherCode','UNKNOWN'])
+    def test_guide_failure_uses_dexerto(self):
+        with patch('update_game_promocodes.fetch', side_effect=[DEX, OSError('timeout')]):
+            result = collect_sources('dex', 'guide')
+        self.assertEqual(len(result), 1)
+        self.assertEqual(set(result[0][0]), {'NEWCODE','OLD123'})
+    def test_both_fail(self):
+        with patch('update_game_promocodes.fetch', side_effect=[OSError('timeout'), '<h1>Blocked</h1>']):
+            with self.assertRaises(ValueError): collect_sources('dex','guide')
+    def test_single_source_expired_only(self):
+        self.assertEqual(reconcile_available([({}, {'OLD123'})], {'codes':[{'code':'OLD123'}]}), [])
+    def test_single_source_known_deadline_only(self):
+        self.assertEqual(reconcile_available([({}, set())], {'codes':[{'code':'OLD123','expiresAt':'2000-01-01'}]}), [])
+    def test_single_source_empty_keeps_unknown(self):
+        self.assertEqual(reconcile_available([({}, set())], {'codes':[{'code':'OLD123'}]}), [{'code':'OLD123'}])
 
 if __name__ == '__main__': unittest.main()
