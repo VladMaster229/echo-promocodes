@@ -2,20 +2,40 @@
   "updatedAt": "2026-12-11",
   "codes": [
     {
-      "code": "DNAUNFILTERED",
-      "rewards": "3 000 Carmine Globules и материалы улучшения"
-    },
-    {
-      "code": "LINADNA",
-      "rewards": "200 Carmine Globules, 20 000 монет, 10 Combat Melody I"
+      "code": "2026DNABYSS",
+      "rewards": "Phoxene 30, Carmine Globule 200, Commission Manuall II 2"
     },
     {
       "code": "ACNPLO",
       "rewards": "30 000 монет, 30 Secret Letter Clues, 200 Carmine Globules"
     },
     {
+      "code": "DNAUNFILTERED",
+      "rewards": "3 000 Carmine Globules и материалы улучшения"
+    },
+    {
       "code": "EPICGAMESDNA",
       "rewards": "10 000 монет, 5 Combat Melody I, компонент оружия"
+    },
+    {
+      "code": "LINADNA",
+      "rewards": "200 Carmine Globules, 20 000 монет, 10 Combat Melody I"
+    },
+    {
+      "code": "QCGJHY",
+      "rewards": "Phoxene 200, Carmine Globule 2026, Weapon Manual III 26, Combat Melody 26, Coins 20260"
+    },
+    {
+      "code": "THEFIRMAMENTUNBOUND",
+      "rewards": "150 Phoxene, 1,000 Carmine Globule"
+    },
+    {
+      "code": "THEGRANDINCENSERITE",
+      "rewards": "150 Phoxene, 1,000 Carmine Globule"
+    },
+    {
+      "code": "WILLBENEATHTHEWINGS",
+      "rewards": "150 Phoxene, 1,000 Carmine Globule"
     }
   ]
 }

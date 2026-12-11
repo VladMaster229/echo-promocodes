@@ -2,24 +2,24 @@
   "updatedAt": "2026-12-11",
   "codes": [
     {
-      "code": "ZeroProof",
-      "rewards": "Пикасма-конфета, 10 Enlighten II, 20 000 Sharpodonty, 3 Moment of Dissonance"
-    },
-    {
-      "code": "LittleNymph",
-      "rewards": "30 Clear Drops, 20 000 Sharpodonty и материалы улучшения"
-    },
-    {
-      "code": "GachaGaming1999",
-      "rewards": "15 000 Dust и материалы улучшения"
+      "code": "1999GIFT",
+      "rewards": "50 Clear Drops, 19 999 Dust"
     },
     {
       "code": "5YRBRF9",
       "rewards": "19 999 Dust, 19 999 Sharpodonty, 3 Fine Insight Package"
     },
     {
-      "code": "1999GIFT",
-      "rewards": "50 Clear Drops, 19 999 Dust"
+      "code": "GachaGaming1999",
+      "rewards": "15 000 Dust и материалы улучшения"
+    },
+    {
+      "code": "LittleNymph",
+      "rewards": "30 Clear Drops, 20 000 Sharpodonty и материалы улучшения"
+    },
+    {
+      "code": "ZeroProof",
+      "rewards": "Пикасма-конфета, 10 Enlighten II, 20 000 Sharpodonty, 3 Moment of Dissonance"
     }
   ]
 }
