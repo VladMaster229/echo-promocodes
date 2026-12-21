@@ -1,14 +1,9 @@
 {
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-21",
   "codes": [
     {
       "code": "SILVERGIFT",
       "rewards": "Награда по данным открытых источников"
-    },
-    {
-      "code": "SILVERPALACE1214",
-      "rewards": "1600 Reactor Crystal, 30000 Ounces и другие награды",
-      "expiresAt": "2026-12-21T15:59:59+00:00"
     },
     {
       "code": "SILVERPALACESPB",
