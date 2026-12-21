@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-21",
   "codes": [
     {
       "code": "1999GIFT",
@@ -10,40 +10,8 @@
       "rewards": "19 999 Dust, 19 999 Sharpodonty, 3 Fine Insight Package"
     },
     {
-      "code": "AquaticGames",
-      "rewards": "30 Clear Drop, 3 Englighten III, 20,000 Sharpodonty, 2 Fine Insight Pacakge"
-    },
-    {
       "code": "GachaGaming1999",
       "rewards": "15 000 Dust и материалы улучшения"
-    },
-    {
-      "code": "GunsNDrake",
-      "rewards": "New 80 Clear Drop, 1 Jar of Picrasma Candy, 10 Thoughts in Entirety, 1 Goldbell Spirit Bottle, 1 Incorrupt Monkeypaw, 200 Wilderness Shell"
-    },
-    {
-      "code": "Kymaion",
-      "rewards": "30 Clear Drop, 1 Jar of Picrasma Candy, 20,000 Dust, 20,000 Sharpodonty"
-    },
-    {
-      "code": "LilyainHotPursuit",
-      "rewards": "New 80 Clear Drop, 1 Jar of Picrasma Candy, 10 Thoughts in Entirety, 1 Golden Compass, 1 Platinum Ouija, 200 Wilderness"
-    },
-    {
-      "code": "LittleNymph",
-      "rewards": "30 Clear Drop, 2 LF Polarization, 20,000 Sharpodonty, 2 Fine Insight Package"
-    },
-    {
-      "code": "MysteryBoxCamelot",
-      "rewards": "New 80 Clear Drop, 1 Jar of Picrasma Candy, 10 Thoughts in Entirety, 1 Silver Bullet, 1 Wyrmling Skeleton, 200 Wilderness Shell"
-    },
-    {
-      "code": "Typhonomachy",
-      "rewards": "30 Clear Drop, 1 Delicate Insight Casket, 10,000 Dust, 3 Moment of Dissonance"
-    },
-    {
-      "code": "ZeroProof",
-      "rewards": "1 Jar of Picrasma Candy, 10 Enlighten II, 20,000 Sharpodonty, 3 Moment of Dissonance"
     }
   ]
 }
